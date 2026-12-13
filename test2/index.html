@@ -2252,26 +2252,32 @@
             const medals = ['🥇', '🥈', '🥉'];
             const topTotal = ranking[0].total;
 
-            const header = `<div class="hidden md:grid md:grid-cols-[3rem_7rem_8rem_1fr_10rem] gap-3 px-3 pb-2 text-[11px] font-bold text-gray-400 border-b border-gray-100">
+            // 分析対象月数：読み込み済みCSVに含まれる全月数（作品フィルターで月が消えても母数は変えない）
+            const csvMonths = getCsvMonths();
+            const totalMonths = csvMonths.length;
+            const periodLabel = totalMonths > 0
+                ? `（${monthlyPieMonthLabel(csvMonths[0])}〜${monthlyPieMonthLabel(csvMonths[totalMonths - 1])}）` : '';
+            const summary = `<p class="text-xs font-bold text-gray-500 px-3 pb-2">分析対象：全${totalMonths}ヶ月${monthlyPieEsc(periodLabel)}中 TOP${ranking.length}</p>`;
+            const header = `<div class="hidden md:grid md:grid-cols-[5rem_7rem_8rem_1fr_10rem] gap-3 px-3 pb-2 text-[11px] font-bold text-gray-400 border-b border-gray-100">
                 <span>順位</span><span>年月</span><span class="text-right">その月の合計</span><span>その月に一番売れた作品</span><span class="text-right">その作品の売上</span>
             </div>`;
             const rowsHtml = ranking.map((entry, i) => {
-                const rankLabel = medals[i] || `${i + 1}位`;
+                const rankLabel = `${medals[i] ? medals[i] + ' ' : ''}${i + 1}位<span class="block text-[10px] font-bold text-gray-400">/${totalMonths}ヶ月</span>`;
                 const top = entry.topItem;
                 const share = top && entry.total > 0 ? (top.revenue / entry.total * 100).toFixed(1) : '0.0';
                 const barWidth = topTotal > 0 ? Math.max(2, entry.total / topTotal * 100) : 0;
                 return `<div class="px-3 py-2.5 border-b border-gray-100 last:border-b-0 ${i === 0 ? 'bg-amber-50 rounded-lg' : ''}">
-                    <div class="grid grid-cols-[3rem_1fr_auto] md:grid-cols-[3rem_7rem_8rem_1fr_10rem] gap-x-3 gap-y-1 items-baseline">
+                    <div class="grid grid-cols-[4.5rem_1fr_auto] md:grid-cols-[5rem_7rem_8rem_1fr_10rem] gap-x-3 gap-y-1 items-baseline">
                         <span class="text-sm font-black text-gray-700 whitespace-nowrap">${rankLabel}</span>
                         <span class="text-sm font-bold text-gray-800 whitespace-nowrap">${monthlyPieEsc(monthlyPieMonthLabel(entry.month))}</span>
                         <span class="text-sm font-black text-gray-800 text-right whitespace-nowrap"${blurStyle}>${yen(entry.total)}<span class="block md:inline text-[11px] font-normal text-gray-400">（${entry.count.toLocaleString()}件）</span></span>
-                        <span class="col-span-3 md:col-span-1 text-xs md:text-sm text-gray-700 break-words min-w-0 pl-12 md:pl-0">👑 ${top ? monthlyPieEsc(top.title) : '不明'}</span>
-                        <span class="col-span-3 md:col-span-1 text-xs text-gray-500 md:text-right whitespace-nowrap pl-12 md:pl-0"${blurStyle}>${top ? `${yen(top.revenue)}（${top.count.toLocaleString()}件・月の${share}%）` : '-'}</span>
+                        <span class="col-span-3 md:col-span-1 text-xs md:text-sm text-gray-700 break-words min-w-0 pl-[4.5rem] md:pl-0">👑 ${top ? monthlyPieEsc(top.title) : '不明'}</span>
+                        <span class="col-span-3 md:col-span-1 text-xs text-gray-500 md:text-right whitespace-nowrap pl-[4.5rem] md:pl-0"${blurStyle}>${top ? `${yen(top.revenue)}（${top.count.toLocaleString()}件・月の${share}%）` : '-'}</span>
                     </div>
-                    <div class="mt-1.5 ml-12 md:ml-[10rem] h-1.5 bg-gray-100 rounded-full overflow-hidden"><div class="h-full bg-[#00C300] rounded-full" style="width:${barWidth.toFixed(1)}%"></div></div>
+                    <div class="mt-1.5 ml-[4.5rem] md:ml-[12rem] h-1.5 bg-gray-100 rounded-full overflow-hidden"><div class="h-full bg-[#00C300] rounded-full" style="width:${barWidth.toFixed(1)}%"></div></div>
                 </div>`;
             }).join('');
-            area.innerHTML = header + rowsHtml;
+            area.innerHTML = summary + header + rowsHtml;
         }
 
         // ============================================================
@@ -5704,7 +5710,7 @@
                             通常販売ページに「過去売上ランキング（月別TOP10）」を追加</div>
                         <ul class="list-disc ml-5 space-y-1">
                             <li>読み込み済みCSVの全期間について、月ごとの通常販売合計が多い順にTOP10を表示（Premiumの分配金は含めない）</li>
-                            <li>各月に、その月に一番売れた作品（売上金額1位）と、その作品の売上額・販売件数・その月に占める割合を併記</li>
+                            <li>各月に、その月に一番売れた作品（売上金額1位）と、その作品の売上額・販売件数・その月に占める割合を併記。分析対象の全月数も表示（例：1位/15ヶ月）</li>
                             <li>作品フィルターは反映し、上部の「対象月」選択とは独立。既存の集計・ランキングは変更なし</li>
                         </ul>
                     </div>
