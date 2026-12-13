@@ -1074,6 +1074,7 @@
                                                 </div>
                                                 <div class="chart-container" style="height: 250px;"><canvas
                                                         id="premiumTargetCategoryChart"></canvas></div>
+                                                <div id="premiumTargetTypeBreakdown" class="mt-3"></div>
                                             </div>
                                             <div class="bg-white p-4 rounded-xl border border-yellow-100 shadow-sm">
                                                 <div class="flex justify-between items-center border-b pb-2 mb-4">
@@ -4832,6 +4833,81 @@
             return {premiumRows: premiumRows, itemCount: keys.size, revenue: revenue};
         }
 
+        // ★指定月Premiumの種類別内訳（Ver.1.2.11）
+        // ------------------------------------------------------------
+        // 「今月は41作品」の内訳を一目で分かるように、種類（スタンプ／絵文字／着せかえ）ごとの
+        // 利用作品数と割合、分配金と割合を出す。数え方は countPremiumUsedItemsInMonth と同じ：
+        // Premium行 × 作品フィルター × 作品キー（Item ID、なければタイトル）で重複除外。
+        // CSVにPremiumの利用回数は無いため、件数は「作品数」であり利用回数ではない。
+        const PREMIUM_TYPE_ORDER = ['Sticker', 'Emoji', 'Theme'];
+        const PREMIUM_TYPE_LABELS = {Sticker: 'スタンプ', Emoji: '絵文字', Theme: '着せかえ'};
+
+        function aggregatePremiumTypeBreakdown(month) {
+            const byType = {};
+            globalData.forEach(row => {
+                const dateStr = row['From (GMT+9:00)'];
+                if (!dateStr || dateStr.substring(0, 7) !== month) return;
+                if (String(row['Country of Sale'] || '').trim().toLowerCase() !== 'premium') return;
+                if (!isRowInTitleFilter(row)) return;
+                const type = row['Type'] || '不明';
+                const id = row['Item ID'] || '';
+                const title = id ? (masterDataMap[id] || row['Item Title'] || '不明') : (row['Item Title'] || '不明');
+                if (!byType[type]) byType[type] = {type: type, keys: new Set(), revenue: 0};
+                byType[type].keys.add(id || title);
+                byType[type].revenue += parseFloat(row['Revenue Share']) || 0;
+            });
+            const types = PREMIUM_TYPE_ORDER.filter(t => byType[t])
+                .concat(Object.keys(byType).filter(t => !PREMIUM_TYPE_ORDER.includes(t)).sort());
+            const entries = types.map(t => ({
+                type: t,
+                label: PREMIUM_TYPE_LABELS[t] || t,
+                itemCount: byType[t].keys.size,
+                revenue: byType[t].revenue
+            }));
+            return {
+                entries: entries,
+                totalItems: entries.reduce((s, e) => s + e.itemCount, 0),
+                totalRevenue: entries.reduce((s, e) => s + e.revenue, 0)
+            };
+        }
+
+        // 内訳の1行表示（今月／先月の注記ボックス用）
+        function premiumTypeBreakdownLineHtml(month) {
+            const {entries, totalItems} = aggregatePremiumTypeBreakdown(month);
+            if (totalItems === 0) return '';
+            const parts = entries.map(e => {
+                const pct = (e.itemCount / totalItems * 100).toFixed(1);
+                const color = typeColors[e.type] ? typeColors[e.type].bg : defaultColor.bg;
+                return `<span class="inline-flex items-center gap-1 whitespace-nowrap"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background:${color}"></span>${escapeHtmlForDashboard(e.label)}<span class="font-bold text-gray-800">${e.itemCount.toLocaleString()}作品</span>（${pct}%）</span>`;
+            }).join('<span class="text-gray-300 mx-1">・</span>');
+            return `<span class="flex flex-wrap items-center gap-x-1 gap-y-1 text-xs text-gray-600 mt-1"><span class="font-bold text-gray-500">内訳：</span>${parts}</span>`;
+        }
+
+        // カテゴリ比率グラフの下の内訳表（作品数と分配金の両方の割合）
+        function renderPremiumTargetTypeBreakdown(month) {
+            const el = document.getElementById('premiumTargetTypeBreakdown');
+            if (!el) return;
+            if (!month) { el.innerHTML = ''; return; }
+            const {entries, totalItems, totalRevenue} = aggregatePremiumTypeBreakdown(month);
+            if (totalItems === 0) {
+                el.innerHTML = '<p class="text-xs text-gray-400">該当なし（この月のPremium利用作品がありません）。</p>';
+                return;
+            }
+            const blurStyle = numbersHidden ? ' style="filter: blur(6px);"' : '';
+            const rows = entries.map(e => {
+                const itemPct = (e.itemCount / totalItems * 100).toFixed(1);
+                const revPct = totalRevenue > 0 ? (e.revenue / totalRevenue * 100).toFixed(1) : '0.0';
+                const color = typeColors[e.type] ? typeColors[e.type].bg : defaultColor.bg;
+                return `<div class="grid grid-cols-[1fr_auto_auto] gap-x-3 items-baseline py-1.5 border-b border-gray-100 last:border-b-0 text-xs md:text-sm">
+                    <span class="inline-flex items-center gap-1.5 font-bold text-gray-700 min-w-0"><span class="inline-block w-3 h-3 rounded-sm flex-shrink-0" style="background:${color}"></span>${escapeHtmlForDashboard(e.label)}</span>
+                    <span class="text-gray-700 whitespace-nowrap">${e.itemCount.toLocaleString()}作品（${itemPct}%）</span>
+                    <span class="text-gray-500 whitespace-nowrap text-right"${blurStyle}>¥${Math.floor(e.revenue).toLocaleString()}（${revPct}%）</span>
+                </div>`;
+            }).join('');
+            el.innerHTML = `<div class="grid grid-cols-[1fr_auto_auto] gap-x-3 pb-1 text-[10px] font-bold text-gray-400 border-b border-gray-100"><span>種類</span><span>利用作品数</span><span class="text-right">分配金</span></div>${rows}`
+                + `<p class="text-[10px] text-gray-400 mt-2">※作品数はPremium分配金データに登場した作品数（重複除外）。利用回数ではありません。</p>`;
+        }
+
         // 「今月」＝表示月プルダウンの選択月（実際のカレンダー上の今月ではない）、「先月」＝その前月。
         // どちらも同じ集計（countPremiumUsedItemsInMonth）で、データが無い月は「0作品」と誤認させない。
         function buildPremiumUsedMonthLine(label, month) {
@@ -4844,7 +4920,8 @@
                 return {hasCount: false, html: `${label}（${monthLabel}）は、現在の作品フィルター条件に該当するPremium作品がありません`};
             }
             return {hasCount: true, html: `${label}（${monthLabel}）は<span class="font-black text-yellow-700 mx-0.5">${result.itemCount.toLocaleString()}作品</span>が利用されました`
-                + `<span class="block text-xs text-gray-600">Premium分配金：<span class="font-bold text-gray-800">¥${Math.floor(result.revenue).toLocaleString()}</span></span>`};
+                + premiumTypeBreakdownLineHtml(month)
+                + `<span class="block text-xs text-gray-600 mt-1">Premium分配金：<span class="font-bold text-gray-800">¥${Math.floor(result.revenue).toLocaleString()}</span></span>`};
         }
 
         function renderPremiumPrevMonthUsedNote() {
@@ -4874,6 +4951,11 @@
                 console.error('先月のPremium利用作品数でエラー:', e);
             }
             const targetMonth = premiumTargetMonthSelect.value;
+            try {
+                renderPremiumTargetTypeBreakdown(targetMonth);   // Ver.1.2.11：種類別内訳
+            } catch (e) {
+                console.error('Premium種類別内訳でエラー:', e);
+            }
             if (!targetMonth) {
                 if (charts['premiumTargetCategoryChart']) charts['premiumTargetCategoryChart'].destroy();
                 if (charts['premiumTargetItemRankChart']) charts['premiumTargetItemRankChart'].destroy();
@@ -5704,6 +5786,16 @@
             </summary>
             <div class="px-5 pb-5 pt-1 border-t border-gray-100">
                 <div class="space-y-4 text-xs md:text-sm text-gray-600">
+
+                    <div>
+                        <div class="font-bold text-gray-800 mb-1">Ver.1.2.11
+                            指定月Premium詳細分析に種類別内訳を追加</div>
+                        <ul class="list-disc ml-5 space-y-1">
+                            <li>「今月は○作品が利用されました」の下に、スタンプ／絵文字／着せかえ別の利用作品数と割合を表示（先月も同様）</li>
+                            <li>カテゴリ比率グラフの下にも、種類ごとの利用作品数・分配金とそれぞれの割合を表で表示</li>
+                            <li>作品数はPremium分配金データに登場した作品数（重複除外）で、利用回数ではない。作品フィルターは反映</li>
+                        </ul>
+                    </div>
 
                     <div>
                         <div class="font-bold text-gray-800 mb-1">Ver.1.2.10
