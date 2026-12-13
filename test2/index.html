@@ -525,7 +525,7 @@
                                 <!-- Ver.1.2.10: 🏅 過去売上ランキング（月別TOP10） -->
                                 <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 lg:col-span-2">
                                     <div class="flex justify-between items-center border-b pb-2 mb-4">
-                                        <h2 class="text-sm md:text-base font-bold text-gray-700">🏅 過去売上ランキング（月別TOP10）</h2>
+                                        <h2 class="text-sm md:text-base font-bold text-gray-700">🏅 過去売上ランキング（月別TOP10）<span class="text-[11px] font-bold text-gray-400 ml-2">※Premium除く</span></h2>
                                     </div>
                                     <div id="pastMonthlyRankingArea">
                                         <p class="text-xs text-gray-400">※CSVデータを読み込むと、月ごとの通常販売合計のランキングがここに表示されます。</p>
@@ -2257,7 +2257,7 @@
             const totalMonths = csvMonths.length;
             const periodLabel = totalMonths > 0
                 ? `（${monthlyPieMonthLabel(csvMonths[0])}〜${monthlyPieMonthLabel(csvMonths[totalMonths - 1])}）` : '';
-            const summary = `<p class="text-xs font-bold text-gray-500 px-3 pb-2">分析対象：全${totalMonths}ヶ月${monthlyPieEsc(periodLabel)}中 TOP${ranking.length}</p>`;
+            const summary = `<p class="text-xs font-bold text-gray-500 px-3 pb-2">分析対象：全${totalMonths}ヶ月${monthlyPieEsc(periodLabel)}中 TOP${ranking.length}　※Premium除く</p>`;
             const header = `<div class="hidden md:grid md:grid-cols-[5rem_7rem_8rem_1fr_10rem] gap-3 px-3 pb-2 text-[11px] font-bold text-gray-400 border-b border-gray-100">
                 <span>順位</span><span>年月</span><span class="text-right">その月の合計</span><span>その月に一番売れた作品</span><span class="text-right">その作品の売上</span>
             </div>`;
